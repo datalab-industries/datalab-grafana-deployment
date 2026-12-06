@@ -30,6 +30,7 @@
   loop:
     - .prometheus
     - .blackbox
+    - .loki
     - .grafana/provisioning/datasources
     - .grafana/provisioning/dashboards
     - .grafana/provisioning/alerting
@@ -52,6 +53,13 @@
     dest: .blackbox/config.yml
     mode: "0644"
   register: grafana_blackbox_config_changed
+
+- name: Render loki config
+  ansible.builtin.template:
+    src: loki.yml.j2
+    dest: .loki/loki.yml
+    mode: "0644"
+  register: grafana_loki_config_changed
 
 - name: Render grafana datasource provisioning
   ansible.builtin.template:
@@ -120,6 +128,13 @@
     mode: "0644"
   register: grafana_alerting_changed
 
+- name: Render grafana host alert rules
+  ansible.builtin.template:
+    src: grafana-host-alert-rules.yml.j2
+    dest: .grafana/provisioning/alerting/grafana-host-alert-rules.yml
+    mode: "0644"
+  register: grafana_host_alerting_changed
+
 - name: Sync prometheus image build context
   ansible.posix.synchronize:
     src: prometheus-image/
@@ -131,6 +146,20 @@
     src: blackbox-image/
     dest: .blackbox-image/
     delete: true
+
+- name: Sync loki image build context
+  ansible.posix.synchronize:
+    src: loki-image/
+    dest: .loki-image/
+    delete: true
+  register: loki_image_context_changed
+
+- name: Sync node-exporter image build context
+  ansible.posix.synchronize:
+    src: node-exporter-image/
+    dest: .node-exporter-image/
+    delete: true
+  register: node_exporter_image_context_changed
 
 - name: Sync grafana image build context
   ansible.posix.synchronize:
@@ -159,6 +188,28 @@
       path: .blackbox-image
       pull: true
   register: blackbox_image_built
+
+- name: Build loki image
+  community.docker.docker_image:
+    name: datalab-loki
+    source: build
+    state: present
+    force_source: "{{ loki_image_context_changed.changed }}"
+    build:
+      path: .loki-image
+      pull: true
+  register: loki_image_built
+
+- name: Build node-exporter image
+  community.docker.docker_image:
+    name: datalab-node-exporter
+    source: build
+    state: present
+    force_source: "{{ node_exporter_image_context_changed.changed }}"
+    build:
+      path: .node-exporter-image
+      pull: true
+  register: node_exporter_image_built
 
 - name: Build grafana image
   community.docker.docker_image:
@@ -206,6 +257,44 @@
       - --web.console.libraries=/etc/prometheus/console_libraries
       - --web.console.templates=/etc/prometheus/consoles
       - --web.enable-remote-write-receiver
+      - --storage.tsdb.retention.time={{ grafana_prometheus_retention_time }}
+      - --storage.tsdb.retention.size={{ grafana_prometheus_retention_size }}
+
+# Only listens on localhost (HTTP 3100, gRPC 9096): datalabs push through
+# nginx's basic-auth'd /loki/api/v1/push, and Grafana queries it directly.
+# The image has no shell or HTTP client, so there is no container healthcheck;
+# `curl localhost:3100/ready` on the host instead
+- name: Launch loki container
+  community.docker.docker_container:
+    name: loki
+    image: datalab-loki
+    network_mode: host
+    recreate: "{{ grafana_loki_config_changed.changed or loki_image_built.changed }}"
+    restart_policy: always
+    memory: 1g
+    volumes:
+      - ./.loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    command:
+      - -config.file=/etc/loki/loki.yml
+
+# Disk space of this host only (filesystem collector), scraped by prometheus
+# as job "grafana-host"; localhost only, like the blackbox exporter
+- name: Launch node-exporter container
+  community.docker.docker_container:
+    name: node-exporter
+    image: datalab-node-exporter
+    network_mode: host
+    pid_mode: host
+    recreate: "{{ node_exporter_image_built.changed }}"
+    restart_policy: always
+    volumes:
+      - /:/host:ro,rslave
+    command:
+      - --web.listen-address=127.0.0.1:9100
+      - --path.rootfs=/host
+      - --collector.disable-defaults
+      - --collector.filesystem
 
 - name: Populate grafana env vars
   ansible.builtin.set_fact:
@@ -231,7 +320,7 @@
     name: grafana
     image: datalab-grafana
     network_mode: host
-    recreate: "{{ grafana_datasource_changed.changed or grafana_dashboard_provider_changed.changed or grafana_dashboards_changed.changed or grafana_datalab_dashboards_rendered.changed or grafana_datalab_dashboards_removed.changed or grafana_alerting_changed.changed or grafana_image_built.changed }}"
+    recreate: "{{ grafana_datasource_changed.changed or grafana_dashboard_provider_changed.changed or grafana_dashboards_changed.changed or grafana_datalab_dashboards_rendered.changed or grafana_datalab_dashboards_removed.changed or grafana_alerting_changed.changed or grafana_host_alerting_changed.changed or grafana_image_built.changed }}"
     restart_policy: always
     volumes:
       - grafana-data:/var/lib/grafana

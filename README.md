@@ -11,6 +11,8 @@ Stack components include:
 
 - Prometheus,
 - Prometheus blackbox exporter (uptime probes),
+- node-exporter (this host's own disk space, see [Grafana host disk space](#grafana-host-disk-space)),
+- Loki (logs pushed by each datalab, see [Logs](#logs)),
 - Grafana (with provisioned dashboards, datasources and alert rules),
 - nginx + Let's Encrypt,
 - fail2ban.
@@ -21,7 +23,7 @@ all on a single Ubuntu 22.04/24.04 host running Docker.
 <img alt="Default dashboard" src="./docs/dashboard.png" width="400" />
 </div>
 
-The monitoring itself (node-exporter, borgmatic-exporter, scrape config) is set up on the federated instances by [datalab-industries/datalab-ansible-terraform](https://github.com/datalab-industries/datalab-ansible-terraform); this repo only covers the central host that aggregates and visualises the metrics.
+The monitoring itself (node-exporter, borgmatic-exporter, scrape config) is set up on the federated instances by [datalab-industries/datalab-ansible-terraform](https://github.com/datalab-industries/datalab-ansible-terraform); this repo only covers the central host that aggregates and visualises the metrics and logs.
 
 Built and maintained by [datalab industries](https://datalab.industries).
 
@@ -36,6 +38,15 @@ The default dashboard surfaces a per-instance view of:
 - **Deployments** — a table with a row per datalab reporting metrics: deployed datalab and playbook versions, time since the last deploy, running kernel, last successful upgrade, pending security updates, pending reboot and broken packages. A row with empty version columns has not been redeployed since version reporting was added to datalab-ansible-terraform.
 - **Root and data filesystem usage** — free space on `/` and `/data`.
 - **Memory and CPU usage** — basic node-exporter metrics.
+- **Requests** — from the logs in Loki (see [Logs](#logs)), over the last hour:
+  failed requests per minute and deployment (API responses with status >= 500
+  plus nginx 502/504, i.e. the API was down or too slow) as stacked bars, with
+  only the deployments that had failures in the legend; successful API requests
+  per minute and deployment (5-minute average) in a separate panel; and a table
+  with each deployment's requests, failures and failure % in the last hour,
+  worst first (yellow from 0.5%, orange from 2%, red from 5%). Failures and
+  successes are separate panels because one panel with ~20 deployments' worth of
+  each is unreadable.
 
 Each datalab in `grafana_datalabs` (see [Uptime monitoring](#uptime-monitoring))
 also gets its own dashboard, with every query pinned to that datalab: app/API
@@ -64,6 +75,82 @@ The provisioned alert rules (routed to PagerDuty) cover:
 - **Root fs space** — fires when `/` drops below 10% free.
 - **Data disk space** — fires when `/data` drops below 5 GB free.
 - **Datalab down** — fires when an app or API uptime probe has not succeeded for 30 minutes.
+- **API 5xx responses** — fires when a datalab's API logs more than 10 responses with status >= 500 in 10 minutes.
+- **API unhandled exception** — fires when a datalab's API logs a `critical` line, an unhandled exception, or a plain-text Python traceback (e.g. a crash at startup, before JSON logging is set up) in the last 10 minutes.
+- **Grafana host disk space** — fires when this host's root filesystem has less than `grafana_host_disk_alert_bytes` (default 1 GB) available, or its node-exporter stops reporting.
+
+## Logs
+
+Each datalab's [Grafana Alloy](https://grafana.com/docs/alloy/) (set up by
+datalab-ansible-terraform) pushes the API's JSON logs and the outer nginx's
+JSON access log to Loki on this host. Loki listens only on localhost; nginx
+exposes just its push endpoint, `https://<this host>/loki/api/v1/push`, behind
+basic auth with **the same users and bcrypt hashes as Prometheus
+remote-write** (`prometheus_user` / `prometheus_password_hash` of each
+`grafana_datalabs` entry, rendered into an htpasswd file for nginx). A
+datalab therefore pushes logs with the `prometheus_user` / `prometheus_password`
+it already has; there are no new secrets. The rest of Loki's API is not
+exposed: Grafana queries it on `localhost:3100` (data source uid `datalab-loki`).
+
+Streams are labelled `datalab`, `instance`, `environment`, `service`
+(`api` or `nginx`) and, for API lines, `level` and `kind` (`access` or
+`app`). Everything else (`request_id`, `user_id`, `route`, `status`, ...) is a
+JSON field, so filter on it with `| json`, e.g.
+
+```logql
+{datalab="avnos", service="api", kind="access"} | json | status >= 500
+```
+
+`request_id` is also attached as structured metadata, so a request can be
+found without parsing: `{service=~"api|nginx"} | request_id="<id>"`. The nginx
+stream also holds nginx's plain-text error log, so add `| __error__=""` after
+`| json` in metric queries over it, or the whole query fails on those lines.
+
+The provisioned *datalab logs* dashboard (in the `federation` folder) has API
+request rates and 5xx counts, recent API errors, the slowest routes (p95),
+admin actions, logins/logouts, exports and failed block tasks, nginx
+4xx/5xx/upstream errors and top client IPs, and a request trace that shows every
+API and nginx line for the `request_id` entered at the top (the API returns it
+in the `X-Request-ID` header). Like the Prometheus data source, Loki has no
+per-user access control in OSS Grafana, and these logs contain user IDs and
+client IPs, so keep this dashboard out of collaborator folders.
+
+### Retention and disk budget
+
+The host has a single 40 GB disk, shared by the OS and Docker images (a few GB),
+Prometheus, Loki and Grafana's database:
+
+- `grafana_prometheus_retention_time` (default `1y`) and
+  `grafana_prometheus_retention_size` (default `12GB`) are passed to Prometheus
+  as `--storage.tsdb.retention.time/size`; whichever is hit first applies, and
+  the size cap keeps Prometheus from filling the disk.
+- `grafana_loki_retention` (default `30d`) is Loki's `retention_period`, applied
+  by its compactor. Loki has no size-based cap, so its disk use is bounded only
+  by time and ingest volume. As a rough estimate, a datalab serving ~20k
+  requests a day produces ~15 MB/day of API + nginx lines, which compress to a
+  few MB in Loki: ~100 MB per datalab for 30 days. Check the real numbers with
+  `docker system df -v` (the `loki_data` and `prometheus_data` volumes) before
+  raising either retention.
+
+Loki rejects lines older than a week, so an Alloy that has been cut off for
+longer has its oldest backlog rejected (and dropped by Alloy) instead of retried.
+
+## Grafana host disk space
+
+Loki has no size cap (see [Retention and disk budget](#retention-and-disk-budget)),
+so this host watches its own disk: a node-exporter container, listening on
+`127.0.0.1:9100` with only the filesystem collector, is scraped by Prometheus
+as job `grafana-host` (labelled `instance` with `server_url`, and no `datalab`).
+The *Grafana host* dashboard (in the `federation` folder) shows the free and
+used space of `/`, and the *Grafana host disk space* alert fires below
+`grafana_host_disk_alert_bytes` (default `1000000000`, 1 GB).
+
+The deployment dashboards and alerts must not pick this host up: the
+per-datalab dashboards select on `datalab`, which it does not have, and every
+other `node_*` query (the federation summary and the *Root fs space*, *Data
+disk space*, *UpgradesOverdue* and *RebootOverdue* alerts) excludes
+`job!="grafana-host"`. Keep that in any new federation-wide query on node
+metrics.
 
 ## Uptime monitoring
 

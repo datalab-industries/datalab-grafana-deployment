@@ -396,7 +396,7 @@
             "uid": "de8hb37uebgu8b"
           },
           "editorMode": "code",
-          "expr": "max by (datalab, pretty_name) (node_os_info)",
+          "expr": "max by (datalab, pretty_name) (node_os_info{job!=\"grafana-host\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "",
@@ -409,7 +409,7 @@
             "uid": "de8hb37uebgu8b"
           },
           "editorMode": "code",
-          "expr": "max by (datalab, release) (node_uname_info)",
+          "expr": "max by (datalab, release) (node_uname_info{job!=\"grafana-host\"})",
           "format": "table",
           "instant": true,
           "legendFormat": "",
@@ -448,7 +448,7 @@
             "uid": "de8hb37uebgu8b"
           },
           "editorMode": "code",
-          "expr": "max by (datalab) ((time() - node_reboot_required_since_timestamp_seconds) or (node_reboot_required * 0))",
+          "expr": "max by (datalab) ((time() - node_reboot_required_since_timestamp_seconds{job!=\"grafana-host\"}) or (node_reboot_required{job!=\"grafana-host\"} * 0))",
           "format": "table",
           "instant": true,
           "legendFormat": "",
@@ -868,7 +868,7 @@
           "disableTextWrap": false,
           "editorMode": "code",
           "exemplar": false,
-          "expr": "node_filesystem_free_bytes{mountpoint=~\"/\"} / 1000000000",
+          "expr": "node_filesystem_free_bytes{mountpoint=~\"/\", job!=\"grafana-host\"} / 1000000000",
           "fullMetaSearch": false,
           "includeNullMetadata": true,
           "instant": false,
@@ -987,7 +987,7 @@
             "uid": "de8hb37uebgu8b"
           },
           "editorMode": "code",
-          "expr": "node_filesystem_free_bytes{mountpoint=~\"/data\"} / 1000000000",
+          "expr": "node_filesystem_free_bytes{mountpoint=~\"/data\", job!=\"grafana-host\"} / 1000000000",
           "hide": false,
           "instant": false,
           "legendFormat": "{{datalab}}",
@@ -1084,7 +1084,7 @@
         {
           "disableTextWrap": false,
           "editorMode": "code",
-          "expr": "node_memory_Active_bytes",
+          "expr": "node_memory_Active_bytes{job!=\"grafana-host\"}",
           "fullMetaSearch": false,
           "includeNullMetadata": true,
           "legendFormat": "{{datalab}}",
@@ -1211,7 +1211,7 @@
           },
           "disableTextWrap": false,
           "editorMode": "code",
-          "expr": "100 * (1 - avg by (datalab) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))",
+          "expr": "100 * (1 - avg by (datalab) (rate(node_cpu_seconds_total{mode=\"idle\", job!=\"grafana-host\"}[5m])))",
           "fullMetaSearch": false,
           "hide": false,
           "includeNullMetadata": true,
@@ -1245,6 +1245,342 @@
       "title": "CPU Usage",
       "transparent": true,
       "type": "timeseries"
+    },
+    {
+      "type": "row",
+      "title": "Requests",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 24,
+        "h": 1
+      },
+      "id": 100,
+      "panels": []
+    },
+    {
+      "id": 101,
+      "type": "timeseries",
+      "title": "Failed requests per minute",
+      "description": "Failed requests per minute and deployment: API responses with status >= 500, plus nginx 502/504 (API down or too slow). Only deployments with failures in the range are shown.",
+      "datasource": {
+        "type": "loki",
+        "uid": "datalab-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 47,
+        "w": 13,
+        "h": 10
+      },
+      "timeFrom": "1h",
+      "interval": "1m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (datalab) (count_over_time({service=~\"api|nginx\"} | json status | __error__=\"\" | (service=\"api\" and kind=\"access\" and status >= 500) or (service=\"nginx\" and status =~ \"502|504\") [$__interval]))",
+          "queryType": "range",
+          "refId": "A",
+          "legendFormat": "{{datalab}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "bars",
+            "lineWidth": 1,
+            "fillOpacity": 90,
+            "showPoints": "never",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Total",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": true
+        }
+      }
+    },
+    {
+      "id": 102,
+      "type": "timeseries",
+      "title": "Successful API requests per minute",
+      "description": "Successful API requests (status < 400) per minute and deployment, averaged over at least 5 minutes, from the API access lines (healthchecks are not logged).",
+      "datasource": {
+        "type": "loki",
+        "uid": "datalab-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 57,
+        "w": 13,
+        "h": 10
+      },
+      "timeFrom": "1h",
+      "interval": "5m",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (datalab) (rate({service=\"api\", kind=\"access\"} | json status | __error__=\"\" | status < 400 [$__interval])) * 60",
+          "queryType": "range",
+          "refId": "A",
+          "legendFormat": "{{datalab}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqpm",
+          "min": 0,
+          "decimals": 1,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "spanNulls": false,
+            "axisSoftMin": 0,
+            "lineInterpolation": "smooth"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": true,
+          "displayMode": "table",
+          "placement": "right",
+          "calcs": [
+            "mean"
+          ],
+          "sortBy": "Mean",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc",
+          "hideZeros": true
+        }
+      }
+    },
+    {
+      "id": 103,
+      "type": "table",
+      "title": "Requests by deployment (last hour)",
+      "description": "Per deployment over the last hour: requests (API access lines plus nginx 502/504s, which never reached the API), failures (API status >= 500 plus nginx 502/504) and the failure rate. Healthchecks are not logged, so they are not counted. Only deployments that pushed logs in the last hour are listed.",
+      "datasource": {
+        "type": "loki",
+        "uid": "datalab-loki"
+      },
+      "gridPos": {
+        "x": 13,
+        "y": 47,
+        "w": 11,
+        "h": 20
+      },
+      "timeFrom": "1h",
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (datalab) (count_over_time({service=~\"api|nginx\"} | json status | __error__=\"\" | (service=\"api\" and kind=\"access\") or (service=\"nginx\" and status =~ \"502|504\") [1h]))",
+          "queryType": "instant",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "(sum by (datalab) (count_over_time({service=~\"api|nginx\"} | json status | __error__=\"\" | (service=\"api\" and kind=\"access\" and status >= 500) or (service=\"nginx\" and status =~ \"502|504\") [1h])) or sum by (datalab) (count_over_time({service=~\"api|nginx\"} | json status | __error__=\"\" | (service=\"api\" and kind=\"access\") or (service=\"nginx\" and status =~ \"502|504\") [1h])) * 0)",
+          "queryType": "instant",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "100 * (sum by (datalab) (count_over_time({service=~\"api|nginx\"} | json status | __error__=\"\" | (service=\"api\" and kind=\"access\" and status >= 500) or (service=\"nginx\" and status =~ \"502|504\") [1h])) or sum by (datalab) (count_over_time({service=~\"api|nginx\"} | json status | __error__=\"\" | (service=\"api\" and kind=\"access\") or (service=\"nginx\" and status =~ \"502|504\") [1h])) * 0) / sum by (datalab) (count_over_time({service=~\"api|nginx\"} | json status | __error__=\"\" | (service=\"api\" and kind=\"access\") or (service=\"nginx\" and status =~ \"502|504\") [1h]))",
+          "queryType": "instant",
+          "refId": "C"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "datalab": 0,
+              "Value #A": 1,
+              "Value #B": 2,
+              "Value #C": 3
+            },
+            "renameByName": {
+              "datalab": "Deployment",
+              "Value #A": "Requests",
+              "Value #B": "Failures",
+              "Value #C": "Failure %"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "Failure %",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            },
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Failure %"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "orange",
+                      "value": 2
+                    },
+                    {
+                      "color": "red",
+                      "value": 5
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Deployment"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 160
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Failure %",
+            "desc": true
+          }
+        ]
+      }
     }
   ],
   "preload": false,

@@ -1,3 +1,4 @@
+{# This file was edited with the assistance of an AI model and requires human review from the contributor. #}
 global:
     scrape_interval: 15s
     evaluation_interval: 15s
@@ -32,3 +33,12 @@ scrape_configs:
             target_label: instance
           - target_label: __address__
             replacement: 127.0.0.1:9115
+
+    # This host's own disk space, from the node-exporter on localhost. The
+    # job name keeps it apart from the deployments' node-exporter metrics:
+    # the federation dashboards and alerts exclude job="grafana-host"
+    - job_name: grafana-host
+      static_configs:
+          - targets: ["127.0.0.1:9100"]
+            labels:
+                instance: "{{ server_url }}"
