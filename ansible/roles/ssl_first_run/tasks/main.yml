@@ -7,12 +7,15 @@
   community.docker.docker_volume:
     name: certbot-www
 
-- name: Build/pull certbot image
-  community.docker.docker_image:
-    name: certbot/certbot:latest
-    source: pull
-    state: present
-    force_source: true
+# Tags are applied so the included tasks run whenever this role does
+- name: Build certbot image
+  ansible.builtin.include_tasks:
+    file: "{{ playbook_dir }}/tasks/build_local_image.yml"
+    apply:
+      tags: [always]
+  loop: [certbot]
+  loop_control:
+    loop_var: local_image
 
 - name: Synchronize nginx files to remote
   ansible.posix.synchronize:
@@ -53,7 +56,7 @@
 - name: Launch certbot container
   community.docker.docker_container:
     name: datalab-certbot
-    image: certbot/certbot:latest
+    image: datalab-certbot
     network_mode: host
     volumes:
       - certbot-conf:/etc/letsencrypt
@@ -64,11 +67,10 @@
     entrypoint:
       - /opt/certbot-docker.sh
 
+# Certificates are only replaced once they are close to expiring
 - name: Scheduled SSL renewal with certbot
   ansible.builtin.cron:
     name: SSL renewal with certbot
     minute: "38"
     hour: "10"
-    day: "2"
-    month: "*"
-    job: docker run --rm -v certbot-www:/var/www/certbot -v certbot-conf:/etc/letsencrypt certbot/certbot:latest renew && docker exec datalab-nginx nginx -s reload
+    job: (docker run --rm -v certbot-www:/var/www/certbot -v certbot-conf:/etc/letsencrypt datalab-certbot renew && docker exec datalab-nginx nginx -s reload) > {{ ansible_user_home_dir }}/last_ssl_renewal.txt 2>&1 || cat {{ ansible_user_home_dir }}/last_ssl_renewal.txt

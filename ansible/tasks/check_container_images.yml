@@ -1,0 +1,16 @@
+---
+# The images are rebuilt from the committed Dockerfiles on every deploy; check
+# that each container was then recreated from the image that was built
+- name: Compare running containers with the built images
+  ansible.builtin.shell: |
+    set -eu
+    test "$(docker inspect -f '{% raw %}{{ .State.Running }} {{ .Image }}{% endraw %}' {{ item.container }})" = \
+      "true $(docker image inspect -f '{% raw %}{{ .Id }}{% endraw %}' {{ item.image }})"
+  loop:
+    - { container: grafana, image: datalab-grafana }
+    - { container: prometheus, image: datalab-prometheus }
+    - { container: blackbox-exporter, image: datalab-blackbox-exporter }
+    - { container: datalab-nginx, image: datalab-nginx }
+  loop_control:
+    label: "{{ item.container }}"
+  changed_when: false
