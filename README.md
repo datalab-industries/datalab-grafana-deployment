@@ -144,6 +144,19 @@ user's role plus folder permissions:
 Both steps are done in the Grafana UI (or via a separate user/permissions
 config); they are not part of this repo's file-based provisioning.
 
+## Host security and updates
+
+The playbook also looks after the host itself:
+
+- **SSH**: only keys are accepted, and fail2ban blocks an address for a week after 3 failed logins in a day.
+- **Network**: only nginx and SSH accept outside connections; Grafana, Prometheus and the blackbox exporter listen on localhost.
+- **OS updates**: installed every night at about 01:00, followed by a reboot at 02:00 if one is needed.
+  Docker itself is only updated by running `make maintenance`.
+- **Certificates**: renewed daily when they are close to expiring, with the output of the last run in `~/last_ssl_renewal.txt`.
+- **Container versions**: every image is pinned in a `Dockerfile` that dependabot updates. Merging an update does
+  not deploy it: run `make deploy`, which rebuilds the images and checks that each container runs the committed version.
+  Certbot's image is updated by `make ssl`.
+
 ## Deploying
 
 The [`Makefile`](Makefile) wraps `ansible-playbook` with the inventory and vault

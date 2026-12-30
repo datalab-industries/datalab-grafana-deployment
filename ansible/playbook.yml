@@ -17,6 +17,9 @@
     - role: fail2ban
       name: Install and configure fail2ban
       tags: [setup]
+    - role: ssh_hardening
+      name: Only allow SSH logins with keys
+      tags: [setup, ssh]
     - role: ssl_first_run
       name: Run stripped down nginx and SSL for the first time
       tags: [setup, ssl]
@@ -28,6 +31,12 @@
       tags: [setup, maintenance, ssl, deploy]
 
   tasks:
+    - name: Check that the containers run the committed versions
+      ansible.builtin.include_tasks:
+        file: tasks/check_container_images.yml
+        apply:
+          tags: [always]
+      tags: [deploy]
     - name: Keep all packages up-to-date
       ansible.builtin.include_role:
         name: apt_upgrade
