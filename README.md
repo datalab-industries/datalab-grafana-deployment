@@ -234,10 +234,8 @@ user's role plus folder permissions:
    folder, and make sure they do not also hold a broad org-wide Viewer grant
    that would expose the other folders.
 
-This does not stop a Viewer from sending their own queries to Grafana's API
-(`/api/ds/query`), which can read **every** datalab's metrics and logs. Only give
-accounts to people who may see all of them, or put collaborators in a separate
-Grafana organisation whose data sources can only reach their own data.
+Moving collaborators to a separate Grafana organisation is planned in
+[#22](https://github.com/datalab-industries/datalab-grafana-deployment/issues/22).
 
 Both steps are done in the Grafana UI (or via a separate user/permissions
 config); they are not part of this repo's file-based provisioning.
