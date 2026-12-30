@@ -52,7 +52,7 @@
     name: docker
     break_system_packages: true
 
-# Only applies to containers created after this
+# Only applies to containers created after Docker has restarted
 - name: Configure Docker daemon log rotation
   become: true
   ansible.builtin.copy:
@@ -69,6 +69,9 @@
     group: root
     mode: "0644"
   notify: Restart Docker
+
+- name: Restart Docker now if needed, so that the limits apply to the containers launched below
+  ansible.builtin.meta: flush_handlers
 
 - name: Add user to docker group
   become: true
