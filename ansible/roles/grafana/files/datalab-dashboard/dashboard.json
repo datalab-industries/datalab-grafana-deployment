@@ -26,7 +26,21 @@
     "uptime"
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "name": "log_search",
+        "label": "Log search",
+        "type": "textbox",
+        "query": "",
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "options": [],
+        "hide": 0,
+        "description": "Text to look for in the \"All logs\" panel"
+      }
+    ]
   },
   "time": {
     "from": "now-7d",
@@ -2077,6 +2091,399 @@
       "title": "Time since last deploy",
       "type": "stat",
       "description": "Recorded by ansible-terraform at the end of each successful `make deploy`."
+    },
+    {
+      "collapsed": true,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 46
+      },
+      "id": 40,
+      "panels": [
+        {
+          "interval": "1m",
+          "type": "timeseries",
+          "title": "API requests per minute by status class",
+          "description": "From the API's access log lines (healthchecks are not logged).",
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 47,
+            "w": 18,
+            "h": 8
+          },
+          "id": 41,
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "datalab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum by (status_class) (rate({datalab=\"__DATALAB__\", service=\"api\", kind=\"access\"} | json status | __error__=\"\" | label_format status_class=`{{ substr 0 1 .status }}xx` [$__interval])) * 60",
+              "queryType": "range",
+              "refId": "A",
+              "legendFormat": "{{status_class}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "reqpm",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                },
+                "lineWidth": 1
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "type": "stat",
+          "title": "API 5xx responses",
+          "description": "Number of API responses with status >= 500 in the selected time range.",
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "gridPos": {
+            "x": 18,
+            "y": 47,
+            "w": 6,
+            "h": 8
+          },
+          "id": 42,
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "datalab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum(count_over_time({datalab=\"__DATALAB__\", service=\"api\", kind=\"access\"} | json status | __error__=\"\" | status >= 500 [$__range]))",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "noValue": "0",
+              "color": {
+                "mode": "thresholds"
+              },
+              "thresholds": {
+                "mode": "absolute",
+                "steps": [
+                  {
+                    "color": "green",
+                    "value": null
+                  },
+                  {
+                    "color": "red",
+                    "value": 1
+                  }
+                ]
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "reduceOptions": {
+              "calcs": [
+                "lastNotNull"
+              ],
+              "fields": "",
+              "values": false
+            },
+            "colorMode": "background",
+            "graphMode": "none",
+            "textMode": "value"
+          }
+        },
+        {
+          "type": "logs",
+          "title": "Recent API errors",
+          "description": "API log lines at level error or critical, including tracebacks.",
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 55,
+            "w": 14,
+            "h": 10
+          },
+          "id": 43,
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "datalab-loki"
+              },
+              "editorMode": "code",
+              "expr": "{datalab=\"__DATALAB__\", service=\"api\", level=~\"error|critical\"}",
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "dedupStrategy": "none",
+            "sortOrder": "Descending"
+          }
+        },
+        {
+          "type": "table",
+          "title": "Slowest routes (p95)",
+          "description": "95th percentile of `duration_ms` per Flask route over the selected time range (top 15).",
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "gridPos": {
+            "x": 14,
+            "y": 55,
+            "w": 10,
+            "h": 10
+          },
+          "id": 44,
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "datalab-loki"
+              },
+              "editorMode": "code",
+              "expr": "topk(15, quantile_over_time(0.95, {datalab=\"__DATALAB__\", service=\"api\", kind=\"access\"} | json route, duration_ms | route != \"\" | unwrap duration_ms | __error__=\"\" [$__range]) by (route))",
+              "queryType": "instant",
+              "refId": "A"
+            }
+          ],
+          "transformations": [
+            {
+              "id": "merge",
+              "options": {}
+            },
+            {
+              "id": "organize",
+              "options": {
+                "excludeByName": {
+                  "Time": true
+                },
+                "indexByName": {
+                  "route": 0,
+                  "Value #A": 1
+                },
+                "renameByName": {
+                  "Value #A": "p95"
+                }
+              }
+            },
+            {
+              "id": "sortBy",
+              "options": {
+                "sort": [
+                  {
+                    "field": "p95",
+                    "desc": true
+                  }
+                ]
+              }
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "ms",
+              "custom": {
+                "cellOptions": {
+                  "type": "auto"
+                }
+              }
+            },
+            "overrides": [
+              {
+                "matcher": {
+                  "id": "byName",
+                  "options": "p95"
+                },
+                "properties": [
+                  {
+                    "id": "custom.cellOptions",
+                    "value": {
+                      "type": "gauge",
+                      "mode": "basic"
+                    }
+                  }
+                ]
+              }
+            ]
+          },
+          "options": {
+            "showHeader": true
+          }
+        },
+        {
+          "type": "logs",
+          "title": "Block task failures",
+          "description": "Background block tasks that failed.",
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 65,
+            "w": 14,
+            "h": 8
+          },
+          "id": 45,
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "datalab-loki"
+              },
+              "editorMode": "code",
+              "expr": "{datalab=\"__DATALAB__\", service=\"api\"} |= \"Task \" | json | task_status = \"error\" or msg =~ \"Task [^:]+: failed.*\"",
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "dedupStrategy": "none",
+            "sortOrder": "Descending"
+          }
+        },
+        {
+          "interval": "1m",
+          "type": "timeseries",
+          "title": "Upstream errors (502/504)",
+          "description": "nginx could not reach the API (502) or it timed out (504), per interval (at least a minute).",
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "gridPos": {
+            "x": 14,
+            "y": 65,
+            "w": 10,
+            "h": 8
+          },
+          "id": 46,
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "datalab-loki"
+              },
+              "editorMode": "code",
+              "expr": "sum by (datalab, status) (count_over_time({datalab=\"__DATALAB__\", service=\"nginx\"} | json status | __error__=\"\" | status = 502 or status = 504 [$__interval]))",
+              "queryType": "range",
+              "refId": "A",
+              "legendFormat": "{{datalab}} {{status}}"
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "bars",
+                "fillOpacity": 80,
+                "stacking": {
+                  "mode": "normal",
+                  "group": "A"
+                },
+                "lineWidth": 1
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "displayMode": "list",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "type": "logs",
+          "title": "All logs",
+          "description": "API and NGINX log lines, newest first. Filter them with the \"Log search\" box at the top of the dashboard, e.g., by request ID, user ID or path.",
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "gridPos": {
+            "x": 0,
+            "y": 73,
+            "w": 24,
+            "h": 12
+          },
+          "id": 47,
+          "targets": [
+            {
+              "datasource": {
+                "type": "loki",
+                "uid": "datalab-loki"
+              },
+              "editorMode": "code",
+              "expr": "{datalab=\"__DATALAB__\", service=~\"api|nginx\"} |= \"$log_search\"",
+              "queryType": "range",
+              "refId": "A"
+            }
+          ],
+          "options": {
+            "showTime": true,
+            "showLabels": false,
+            "showCommonLabels": false,
+            "wrapLogMessage": true,
+            "prettifyLogMessage": false,
+            "enableLogDetails": true,
+            "dedupStrategy": "none",
+            "sortOrder": "Descending"
+          }
+        }
+      ],
+      "title": "Logs",
+      "type": "row"
     }
   ]
 }

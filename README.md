@@ -115,6 +115,12 @@ in the `X-Request-ID` header). Like the Prometheus data source, Loki has no
 per-user access control in OSS Grafana, and these logs contain user IDs and
 client IPs, so keep this dashboard out of collaborator folders.
 
+Each datalab's own dashboard also has a collapsed *Logs* section with its request
+rates, errors, slowest routes and failed block tasks, and all of its log lines,
+which the *Log search* box filters by any text (e.g. a request ID). Set `logs: false`
+on its `grafana_datalabs` entry to leave the section out, e.g. if the dashboard is
+shared with people who should not see user IDs and client IPs.
+
 ### Retention and disk budget
 
 The host has a single 40 GB disk, shared by the OS and Docker images (a few GB),
@@ -174,6 +180,7 @@ grafana_datalabs:
     prometheus_user: avnos-datalab
     prometheus_password_hash: <bcrypt hash of that instance's prometheus_password>
     # folder: <name>  # optional Grafana folder for its dashboard; defaults to `datalab`
+    # logs: false  # optional, leaves the logs out of its dashboard
 ```
 
 Prometheus only stores bcrypt hashes, so the plaintext passwords stay in each
@@ -221,12 +228,16 @@ permissions (that is an Enterprise feature), so the boundary is enforced by the
 user's role plus folder permissions:
 
 1. **Org role = Viewer** for the collaborator's account. Viewers cannot open
-   Explore or edit panel queries by default, so they cannot run arbitrary
-   PromQL against the shared Prometheus datasource — they only ever see the
-   pinned queries in dashboards they can access.
+   Explore or edit panel queries by default, so in the web interface they only
+   see the pinned queries in dashboards they can access.
 2. **Folder permission**: grant that user (or a team) the *View* role on their
    folder, and make sure they do not also hold a broad org-wide Viewer grant
    that would expose the other folders.
+
+This does not stop a Viewer from sending their own queries to Grafana's API
+(`/api/ds/query`), which can read **every** datalab's metrics and logs. Only give
+accounts to people who may see all of them, or put collaborators in a separate
+Grafana organisation whose data sources can only reach their own data.
 
 Both steps are done in the Grafana UI (or via a separate user/permissions
 config); they are not part of this repo's file-based provisioning.
