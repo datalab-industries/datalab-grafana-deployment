@@ -14,7 +14,7 @@ grafana_prometheus_retention_time: 1y
 grafana_prometheus_retention_size: 12GB
 
 # How long Loki keeps the logs pushed by each datalab (applied by its compactor)
-grafana_loki_retention: 30d
+grafana_loki_retention: 120d
 
 # Alert when the root filesystem of this (Grafana) host has less than this
 # many bytes available, as reported by its own node-exporter

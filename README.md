@@ -124,11 +124,11 @@ Prometheus, Loki and Grafana's database:
   `grafana_prometheus_retention_size` (default `12GB`) are passed to Prometheus
   as `--storage.tsdb.retention.time/size`; whichever is hit first applies, and
   the size cap keeps Prometheus from filling the disk.
-- `grafana_loki_retention` (default `30d`) is Loki's `retention_period`, applied
-  by its compactor. Loki has no size-based cap, so its disk use is bounded only
+- `grafana_loki_retention` (default `120d`) is Loki's `retention_period`, applied
+  by its compactor, and the longest time range of a single query. Loki has no size-based cap, so its disk use is bounded only
   by time and ingest volume. As a rough estimate, a datalab serving ~20k
   requests a day produces ~15 MB/day of API + nginx lines, which compress to a
-  few MB in Loki: ~100 MB per datalab for 30 days. Check the real numbers with
+  few MB in Loki: ~400 MB per datalab for 120 days. Check the real numbers with
   `docker system df -v` (the `loki_data` and `prometheus_data` volumes) before
   raising either retention.
 

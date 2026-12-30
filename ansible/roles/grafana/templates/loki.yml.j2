@@ -40,6 +40,8 @@ compactor:
 # All datalabs share the single (auth-less) tenant, so these limits are totals
 limits_config:
   retention_period: {{ grafana_loki_retention }}
+  # The default only allows queries over 30 days at a time
+  max_query_length: {{ grafana_loki_retention }}
   allow_structured_metadata: true
   # Alloy may catch up on a backlog after an outage
   reject_old_samples: true
