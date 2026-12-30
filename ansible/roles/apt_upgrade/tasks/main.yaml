@@ -5,3 +5,69 @@
     upgrade: true
     update_cache: true
     cache_valid_time: 86400
+
+- name: Install unattended-upgrades
+  become: true
+  ansible.builtin.apt:
+    name: unattended-upgrades
+    state: present
+    update_cache: true
+
+- name: Configure unattended-upgrades auto-reboot
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52unattended-upgrades-reboot
+    mode: '0644'
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-WithUsers "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "02:00";
+
+- name: Enable unattended-upgrades periodic runs
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    mode: '0644'
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+# Ubuntu's default timers run the upgrade at ~06:00, which leaves any required
+# reboot waiting ~20h for the 02:00 reboot window above. Pull them forward so
+# package lists refresh around midnight, upgrades install around 01:00, and the
+# reboot (if needed) follows at 02:00.
+- name: Create apt timer override directories
+  become: true
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.timer.d"
+    state: directory
+    mode: '0755'
+  loop:
+    - apt-daily
+    - apt-daily-upgrade
+
+- name: Override apt timers to run overnight
+  become: true
+  ansible.builtin.copy:
+    dest: "/etc/systemd/system/{{ item.timer }}.timer.d/override.conf"
+    mode: '0644'
+    content: |
+      [Timer]
+      OnCalendar=
+      OnCalendar=*-*-* {{ item.time }}
+      RandomizedDelaySec={{ item.delay }}
+  loop:
+    - { timer: apt-daily, time: '00:00:00', delay: '30m' }
+    - { timer: apt-daily-upgrade, time: '01:00:00', delay: '15m' }
+  register: apt_timer_overrides
+
+- name: Enable apt timers
+  become: true
+  ansible.builtin.systemd:
+    name: "{{ item }}.timer"
+    enabled: true
+    state: started
+    daemon_reload: "{{ apt_timer_overrides.changed }}"
+  loop:
+    - apt-daily
+    - apt-daily-upgrade

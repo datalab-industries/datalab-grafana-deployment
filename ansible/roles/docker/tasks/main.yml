@@ -5,33 +5,70 @@
   register: docker_version
   ignore_errors: true
 
-- name: Add Docker GPG apt Key
+- name: Remove legacy focal-pinned Docker apt repository
   become: true
-  when: docker_version.failed
-  ansible.builtin.apt_key:
-    url: https://download.docker.com/linux/ubuntu/gpg
-    state: present
-
-- name: Add Docker Repository
-  become: true
-  when: docker_version.failed
   ansible.builtin.apt_repository:
     repo: deb https://download.docker.com/linux/ubuntu focal stable
-    state: present
+    state: absent
+    update_cache: false
 
-- name: Update apt and install docker-ce
+- name: Remove legacy Docker key from the global apt keyring
   become: true
-  when: docker_version.failed
+  ansible.builtin.apt_key:
+    id: 9DC858229FC7DD38854AE2D88D81803C0EBFCD88
+    state: absent
+
+- name: Add Docker apt repository
+  become: true
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: deb
+    uris: https://download.docker.com/linux/ubuntu
+    suites: "{{ ansible_distribution_release }}"
+    components: stable
+    signed_by: https://download.docker.com/linux/ubuntu/gpg
+
+- name: Install Docker packages
+  become: true
   ansible.builtin.apt:
-    name: docker-ce
+    name:
+      - docker-ce
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
     state: present
     update_cache: true
+
+- name: Enable and start Docker service
+  become: true
+  ansible.builtin.systemd:
+    name: docker
+    enabled: true
+    state: started
 
 - name: Install Docker Module for Python
   when: docker_version.failed
   ansible.builtin.pip:
     name: docker
     break_system_packages: true
+
+# Only applies to containers created after this
+- name: Configure Docker daemon log rotation
+  become: true
+  ansible.builtin.copy:
+    dest: /etc/docker/daemon.json
+    content: |
+      {
+        "log-driver": "json-file",
+        "log-opts": {
+          "max-size": "10m",
+          "max-file": "3"
+        }
+      }
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart Docker
 
 - name: Add user to docker group
   become: true
