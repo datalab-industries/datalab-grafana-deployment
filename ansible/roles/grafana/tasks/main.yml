@@ -152,14 +152,12 @@
     src: loki-image/
     dest: .loki-image/
     delete: true
-  register: loki_image_context_changed
 
 - name: Sync node-exporter image build context
   ansible.posix.synchronize:
     src: node-exporter-image/
     dest: .node-exporter-image/
     delete: true
-  register: node_exporter_image_context_changed
 
 - name: Sync grafana image build context
   ansible.posix.synchronize:
@@ -194,7 +192,7 @@
     name: datalab-loki
     source: build
     state: present
-    force_source: "{{ loki_image_context_changed.changed }}"
+    force_source: true
     build:
       path: .loki-image
       pull: true
@@ -205,7 +203,7 @@
     name: datalab-node-exporter
     source: build
     state: present
-    force_source: "{{ node_exporter_image_context_changed.changed }}"
+    force_source: true
     build:
       path: .node-exporter-image
       pull: true

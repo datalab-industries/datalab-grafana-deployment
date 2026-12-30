@@ -10,6 +10,8 @@
     - { container: grafana, image: datalab-grafana }
     - { container: prometheus, image: datalab-prometheus }
     - { container: blackbox-exporter, image: datalab-blackbox-exporter }
+    - { container: loki, image: datalab-loki }
+    - { container: node-exporter, image: datalab-node-exporter }
     - { container: datalab-nginx, image: datalab-nginx }
   loop_control:
     label: "{{ item.container }}"
