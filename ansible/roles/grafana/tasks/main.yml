@@ -125,28 +125,25 @@
     src: prometheus-image/
     dest: .prometheus-image/
     delete: true
-  register: prometheus_image_context_changed
 
 - name: Sync blackbox exporter image build context
   ansible.posix.synchronize:
     src: blackbox-image/
     dest: .blackbox-image/
     delete: true
-  register: blackbox_image_context_changed
 
 - name: Sync grafana image build context
   ansible.posix.synchronize:
     src: grafana-image/
     dest: .grafana-image/
     delete: true
-  register: grafana_image_context_changed
 
 - name: Build prometheus image
   community.docker.docker_image:
     name: datalab-prometheus
     source: build
     state: present
-    force_source: "{{ prometheus_image_context_changed.changed }}"
+    force_source: true
     build:
       path: .prometheus-image
       pull: true
@@ -157,7 +154,7 @@
     name: datalab-blackbox-exporter
     source: build
     state: present
-    force_source: "{{ blackbox_image_context_changed.changed }}"
+    force_source: true
     build:
       path: .blackbox-image
       pull: true
@@ -168,7 +165,7 @@
     name: datalab-grafana
     source: build
     state: present
-    force_source: "{{ grafana_image_context_changed.changed }}"
+    force_source: true
     build:
       path: .grafana-image
       pull: true
@@ -204,6 +201,7 @@
     command:
       - --config.file=/etc/prometheus/prometheus.yml
       - --web.config.file=/etc/prometheus/web.yml
+      - --web.listen-address=127.0.0.1:9090
       - --storage.tsdb.path=/prometheus
       - --web.console.libraries=/etc/prometheus/console_libraries
       - --web.console.templates=/etc/prometheus/consoles
@@ -213,6 +211,7 @@
   ansible.builtin.set_fact:
     grafana_env:
       GF_SERVER_ROOT_URL: https://{{ server_url }}
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
 
 - name: Add SMTP environment if configured
   ansible.builtin.set_fact:
