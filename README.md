@@ -106,20 +106,28 @@ found without parsing: `{service=~"api|nginx"} | request_id="<id>"`. The nginx
 stream also holds nginx's plain-text error log, so add `| __error__=""` after
 `| json` in metric queries over it, or the whole query fails on those lines.
 
-The provisioned *datalab logs* dashboard (in the `federation` folder) has API
-request rates and 5xx counts, recent API errors, the slowest routes (p95),
-admin actions, logins/logouts, exports and failed block tasks, nginx
-4xx/5xx/upstream errors and top client IPs, and a request trace that shows every
-API and nginx line for the `request_id` entered at the top (the API returns it
-in the `X-Request-ID` header). Like the Prometheus data source, Loki has no
+The provisioned *datalab logs* dashboard (in the `federation` folder) starts with
+the number of errors, warnings, requests and active users, the most common
+warnings and errors, and the log lines themselves. Two boxes at the top choose
+which lines are shown:
+
+- *Show*: warnings and errors (the default), errors only, failed requests (4xx and 5xx) or everything.
+  The API logs every request at level `info`, so the first two also include any 5xx response,
+  and lines that are not JSON, such as a crash at startup or nginx's error log.
+- *Log search*: any text, e.g. a request ID, user ID or path.
+
+The collapsed sections below have the busiest routes and their response times,
+logins, admin actions, exports, failed block tasks, nginx errors and top client
+IPs, and a trace of every API and nginx line for one `request_id` (the API
+returns it in the `X-Request-ID` header). The uptime checks made by this host's
+blackbox exporter are left out. Like the Prometheus data source, Loki has no
 per-user access control in OSS Grafana, and these logs contain user IDs and
 client IPs, so keep this dashboard out of collaborator folders.
 
-Each datalab's own dashboard also has a collapsed *Logs* section with its request
-rates, errors, slowest routes and failed block tasks, and all of its log lines,
-which the *Log search* box filters by any text (e.g. a request ID). Set `logs: false`
-on its `grafana_datalabs` entry to leave the section out, e.g. if the dashboard is
-shared with people who should not see user IDs and client IPs.
+Each datalab's own dashboard also has a collapsed *Logs* section with the same
+overview, filters and log lines. Set `logs: false` on its `grafana_datalabs`
+entry to leave the section out, e.g. if the dashboard is shared with people who
+should not see user IDs and client IPs.
 
 ### Retention and disk budget
 
