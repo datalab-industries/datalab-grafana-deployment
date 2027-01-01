@@ -2670,7 +2670,7 @@
                 "uid": "datalab-loki"
               },
               "editorMode": "code",
-              "expr": "{datalab=\"__DATALAB__\", service=~\"api|nginx\"} != \"Blackbox-Exporter\" |= \"$log_search\" | json | ${show:raw} | line_format `{{.service}} · {{if .msg}}{{.msg}}{{if .exception}}\n{{.exception}}{{end}}{{else if .path}}\"{{.method}} {{.path}}\" {{.status}} in {{.duration_s}}s{{else}}{{__line__}}{{end}}`",
+              "expr": "{datalab=\"__DATALAB__\", service=~\"api|nginx\"} != \"Blackbox-Exporter\" |= \"$log_search\" | json | ${show:raw} | drop __error__, __error_details__ | line_format `{{.service}} · {{if .msg}}{{.msg}}{{if .exception}}\n{{.exception}}{{end}}{{else if .path}}\"{{.method}} {{.path}}\" {{.status}} in {{.duration_s}}s{{else}}{{__line__}}{{end}}`",
               "queryType": "range",
               "refId": "A"
             }
