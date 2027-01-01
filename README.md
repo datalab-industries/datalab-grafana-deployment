@@ -110,7 +110,9 @@ The provisioned *datalab logs* dashboard (in the `federation` folder) covers the
 last 24 hours by default. It starts with the number of errors, warnings,
 requests and active users, followed by the most common warnings and errors, the
 failed requests (4xx and 5xx), who was active and when they were last seen (by
-user ID, as the logs have no names), and the log lines themselves. Two boxes at the top choose
+user ID, as the logs have no names), the requests and share of failures of each
+IP address, and the log lines themselves. Click a user or an IP address to see
+everything they did. Two boxes at the top choose
 which lines are shown:
 
 - *Show*: warnings and errors (the default), errors only, failed requests (4xx and 5xx) or everything.
@@ -119,8 +121,7 @@ which lines are shown:
 - *Log search*: any text, e.g. a request ID, user ID or path.
 
 The collapsed sections below have the busiest routes and their response times,
-logins, admin actions, exports, failed block tasks, nginx errors and top client
-IPs, and a trace of every API and nginx line for one `request_id` (the API
+logins, admin actions, exports, failed block tasks and nginx errors, and a trace of every API and nginx line for one `request_id` (the API
 returns it in the `X-Request-ID` header). The uptime checks made by this host's
 blackbox exporter are left out. Like the Prometheus data source, Loki has no
 per-user access control in OSS Grafana, and these logs contain user IDs and

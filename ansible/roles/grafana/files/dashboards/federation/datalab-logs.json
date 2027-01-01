@@ -898,7 +898,7 @@
     {
       "type": "table",
       "title": "Users",
-      "description": "Who made requests in the selected time range, most recent first. Users are shown by ID, as the logs do not contain names.",
+      "description": "Who made requests in the selected time range, most recent first. Users are shown by ID, as the logs do not contain names. Click one to see all of their requests in \"Logs\".",
       "datasource": {
         "type": "loki",
         "uid": "datalab-loki"
@@ -992,6 +992,23 @@
           {
             "matcher": {
               "id": "byName",
+              "options": "user"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show everything from this user",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${datalab:queryparam}&var-show=level%3D~%22.%2A%22&var-log_search=${__value.raw}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
               "options": "last seen"
             },
             "properties": [
@@ -1024,9 +1041,9 @@
       }
     },
     {
-      "type": "logs",
-      "title": "Logs",
-      "description": "API and nginx lines, newest first. Choose which with \"Show\" and \"Log search\" at the top; click a line for all of its fields. Our own uptime checks are hidden.",
+      "type": "table",
+      "title": "Requests by IP address",
+      "description": "The 50 IP addresses with the most requests, from the nginx log. An address with many failed requests and no logged-in users is probably a bot. One address can also be shared by many people, e.g., a whole university. Click one to see all of its requests in \"Logs\".",
       "datasource": {
         "type": "loki",
         "uid": "datalab-loki"
@@ -1035,7 +1052,7 @@
         "x": 0,
         "y": 30,
         "w": 24,
-        "h": 16
+        "h": 9
       },
       "id": 213,
       "targets": [
@@ -1045,7 +1062,273 @@
             "uid": "datalab-loki"
           },
           "editorMode": "code",
-          "expr": "{datalab=~\"$datalab\", service=~\"api|nginx\"} != \"Blackbox-Exporter\" |= \"$log_search\" | json | ${show:raw} | drop __error__, __error_details__ | line_format `{{.datalab}} {{.service}} · {{if .msg}}{{.msg}}{{if .exception}}\n{{.exception}}{{end}}{{else if .path}}\"{{.method}} {{.path}}\" {{.status}} in {{.duration_s}}s{{else}}{{__line__}}{{end}}`",
+          "expr": "topk(50, sum by (datalab, client_ip) (count_over_time({datalab=~\"$datalab\", service=\"nginx\"} != \"Blackbox-Exporter\" | json client_ip, status | __error__=\"\" | client_ip != \"\" [$__range])))",
+          "queryType": "instant",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (datalab, client_ip) (count_over_time({datalab=~\"$datalab\", service=\"nginx\"} != \"Blackbox-Exporter\" | json client_ip, status | __error__=\"\" | client_ip != \"\" | status >= 400 [$__range])) and topk(50, sum by (datalab, client_ip) (count_over_time({datalab=~\"$datalab\", service=\"nginx\"} != \"Blackbox-Exporter\" | json client_ip, status | __error__=\"\" | client_ip != \"\" [$__range])))",
+          "queryType": "instant",
+          "refId": "B"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "count by (datalab, client_ip) (sum by (datalab, client_ip, user_id) (count_over_time({datalab=~\"$datalab\", service=\"api\", kind=\"access\"} | json client_ip, user_id | __error__=\"\" | user_id != \"\" [$__range]))) and topk(50, sum by (datalab, client_ip) (count_over_time({datalab=~\"$datalab\", service=\"nginx\"} != \"Blackbox-Exporter\" | json client_ip, status | __error__=\"\" | client_ip != \"\" [$__range])))",
+          "queryType": "instant",
+          "refId": "C"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "max by (datalab, client_ip) (max_over_time({datalab=~\"$datalab\", service=\"nginx\"} != \"Blackbox-Exporter\" | json client_ip, status | __error__=\"\" | client_ip != \"\" | label_format seen=`{{ __timestamp__ | unixEpochMillis }}` | unwrap seen [$__range])) and topk(50, sum by (datalab, client_ip) (count_over_time({datalab=~\"$datalab\", service=\"nginx\"} != \"Blackbox-Exporter\" | json client_ip, status | __error__=\"\" | client_ip != \"\" [$__range])))",
+          "queryType": "instant",
+          "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (datalab, client_ip) (count_over_time({datalab=~\"$datalab\", service=\"nginx\"} != \"Blackbox-Exporter\" | json client_ip, status | __error__=\"\" | client_ip != \"\" | status >= 400 [$__range])) / topk(50, sum by (datalab, client_ip) (count_over_time({datalab=~\"$datalab\", service=\"nginx\"} != \"Blackbox-Exporter\" | json client_ip, status | __error__=\"\" | client_ip != \"\" [$__range])))",
+          "queryType": "instant",
+          "refId": "E"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "datalab": 0,
+              "client_ip": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #E": 4,
+              "Value #C": 5,
+              "Value #D": 6
+            },
+            "renameByName": {
+              "client_ip": "address",
+              "Value #A": "requests",
+              "Value #B": "failed",
+              "Value #E": "% failed",
+              "Value #C": "logged-in users",
+              "Value #D": "last seen"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "address"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Show everything from this address",
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${datalab:queryparam}&var-show=level%3D~%22.%2A%22&var-log_search=${__value.raw}"
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "failed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "noValue",
+                "value": "0"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "logged-in users"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "noValue",
+                "value": "0"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requests"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "% failed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 260
+              },
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "noValue",
+                "value": "0%"
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "orange",
+                      "value": 0.5
+                    },
+                    {
+                      "color": "red",
+                      "value": 0.9
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last seen"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 180
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "type": "logs",
+      "title": "Logs",
+      "description": "API and nginx lines, newest first. Choose which with \"Show\" and \"Log search\" at the top; click a line for all of its fields. Our own uptime checks are hidden.",
+      "datasource": {
+        "type": "loki",
+        "uid": "datalab-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 39,
+        "w": 24,
+        "h": 16
+      },
+      "id": 214,
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "{datalab=~\"$datalab\", service=~\"api|nginx\"} != \"Blackbox-Exporter\" |= \"$log_search\" | json | ${show:raw} | drop __error__, __error_details__ | line_format `{{.datalab}} {{.service}} · {{if .msg}}{{if .client_ip}}{{.client_ip}} {{end}}{{.msg}}{{if .exception}}\n{{.exception}}{{end}}{{else if .status}}{{.client_ip}} {{if .path}}\"{{.method}} {{.path}}\"{{else}}(not a valid request){{end}} {{.status}} in {{.duration_s}}s{{else}}{{__line__}}{{end}}`",
           "queryType": "range",
           "refId": "A"
         }
@@ -1067,7 +1350,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 46,
+        "y": 55,
         "w": 24,
         "h": 1
       },
@@ -1083,11 +1366,11 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 47,
+            "y": 56,
             "w": 24,
             "h": 11
           },
-          "id": 214,
+          "id": 215,
           "targets": [
             {
               "datasource": {
@@ -1255,7 +1538,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 47,
+        "y": 56,
         "w": 24,
         "h": 1
       },
@@ -1271,7 +1554,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 48,
+            "y": 57,
             "w": 12,
             "h": 9
           },
@@ -1353,7 +1636,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 48,
+            "y": 57,
             "w": 12,
             "h": 9
           },
@@ -1435,7 +1718,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 57,
+            "y": 66,
             "w": 12,
             "h": 9
           },
@@ -1519,7 +1802,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 57,
+            "y": 66,
             "w": 12,
             "h": 9
           },
@@ -1555,7 +1838,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 48,
+        "y": 57,
         "w": 24,
         "h": 1
       },
@@ -1572,7 +1855,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 49,
+            "y": 58,
             "w": 12,
             "h": 8
           },
@@ -1628,8 +1911,8 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 49,
-            "w": 6,
+            "y": 58,
+            "w": 12,
             "h": 8
           },
           "id": 10,
@@ -1672,96 +1955,6 @@
               "sort": "desc"
             }
           }
-        },
-        {
-          "type": "table",
-          "title": "Top client IPs",
-          "description": "Requests per client IP over the selected time range (top 15).",
-          "datasource": {
-            "type": "loki",
-            "uid": "datalab-loki"
-          },
-          "gridPos": {
-            "x": 18,
-            "y": 49,
-            "w": 6,
-            "h": 8
-          },
-          "id": 11,
-          "targets": [
-            {
-              "datasource": {
-                "type": "loki",
-                "uid": "datalab-loki"
-              },
-              "editorMode": "code",
-              "expr": "topk(15, sum by (client_ip) (count_over_time({datalab=~\"$datalab\", service=\"nginx\"} != \"Blackbox-Exporter\" | json client_ip | __error__=\"\" [$__range])))",
-              "queryType": "instant",
-              "refId": "A"
-            }
-          ],
-          "transformations": [
-            {
-              "id": "merge",
-              "options": {}
-            },
-            {
-              "id": "organize",
-              "options": {
-                "excludeByName": {
-                  "Time": true
-                },
-                "indexByName": {
-                  "client_ip": 0,
-                  "Value #A": 1
-                },
-                "renameByName": {
-                  "Value #A": "requests"
-                }
-              }
-            },
-            {
-              "id": "sortBy",
-              "options": {
-                "sort": [
-                  {
-                    "field": "requests",
-                    "desc": true
-                  }
-                ]
-              }
-            }
-          ],
-          "fieldConfig": {
-            "defaults": {
-              "unit": "short",
-              "custom": {
-                "cellOptions": {
-                  "type": "auto"
-                }
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "requests"
-                },
-                "properties": [
-                  {
-                    "id": "custom.cellOptions",
-                    "value": {
-                      "type": "gauge",
-                      "mode": "basic"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          "options": {
-            "showHeader": true
-          }
         }
       ]
     },
@@ -1771,7 +1964,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 49,
+        "y": 58,
         "w": 24,
         "h": 1
       },
@@ -1787,7 +1980,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 50,
+            "y": 59,
             "w": 24,
             "h": 10
           },
