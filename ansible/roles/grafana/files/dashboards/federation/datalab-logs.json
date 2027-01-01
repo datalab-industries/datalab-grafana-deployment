@@ -1000,7 +1000,7 @@
                 "value": [
                   {
                     "title": "Show everything from this user",
-                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${datalab:queryparam}&var-show=level%3D~%22.%2A%22&var-log_search=${__value.raw}"
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${datalab:queryparam}&var-show=level%3D~%22.%2A%22&var-source=api&var-log_search=${__value.raw}"
                   }
                 ]
               }
@@ -1169,7 +1169,7 @@
                 "value": [
                   {
                     "title": "Show everything from this address",
-                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${datalab:queryparam}&var-show=level%3D~%22.%2A%22&var-log_search=${__value.raw}"
+                    "url": "/d/${__dashboard.uid}?${__url_time_range}&${datalab:queryparam}&var-show=level%3D~%22.%2A%22&var-source=api%7Cnginx&var-log_search=${__value.raw}"
                   }
                 ]
               }
@@ -1309,7 +1309,7 @@
     {
       "type": "logs",
       "title": "Logs",
-      "description": "API and nginx lines, newest first. Choose which with \"Show\" and \"Log search\" at the top; click a line for all of its fields. Our own uptime checks are hidden.",
+      "description": "Log lines, newest first. Choose which with \"Source\", \"Show\" and \"Log search\" at the top; click a line for all of its fields. Our own uptime checks are hidden.",
       "datasource": {
         "type": "loki",
         "uid": "datalab-loki"
@@ -1328,7 +1328,7 @@
             "uid": "datalab-loki"
           },
           "editorMode": "code",
-          "expr": "{datalab=~\"$datalab\", service=~\"api|nginx\"} != \"Blackbox-Exporter\" |= \"$log_search\" | json | ${show:raw} | drop __error__, __error_details__ | line_format `{{.datalab}} {{.service}} · {{if .msg}}{{if .client_ip}}{{.client_ip}} {{end}}{{.msg}}{{if .exception}}\n{{.exception}}{{end}}{{else if .status}}{{.client_ip}} {{if .path}}\"{{.method}} {{.path}}\"{{else}}(not a valid request){{end}} {{.status}} in {{.duration_s}}s{{else}}{{__line__}}{{end}}`",
+          "expr": "{datalab=~\"$datalab\", service=~\"${source:raw}\"} != \"Blackbox-Exporter\" |= \"$log_search\" | json | ${show:raw} | drop __error__, __error_details__ | line_format `{{.datalab}} {{.service}} · {{if .msg}}{{if .client_ip}}{{.client_ip}} {{end}}{{.msg}}{{if .exception}}\n{{.exception}}{{end}}{{else if .status}}{{.client_ip}} {{if .path}}\"{{.method}} {{.path}}\"{{else}}(not a valid request){{end}} {{.status}} in {{.duration_s}}s{{else}}{{__line__}}{{end}}`",
           "queryType": "range",
           "refId": "A"
         }
@@ -2050,6 +2050,38 @@
         "options": []
       },
       {
+        "name": "source",
+        "label": "Source",
+        "type": "custom",
+        "multi": false,
+        "includeAll": false,
+        "hide": 0,
+        "description": "Whether the \"Logs\" panel shows lines from the API, nginx or both. Requests to the API are logged by both.",
+        "query": "API : api, nginx : nginx, API and nginx : api|nginx",
+        "options": [
+          {
+            "text": "API",
+            "value": "api",
+            "selected": true
+          },
+          {
+            "text": "nginx",
+            "value": "nginx",
+            "selected": false
+          },
+          {
+            "text": "API and nginx",
+            "value": "api|nginx",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "API",
+          "value": "api",
+          "selected": true
+        }
+      },
+      {
         "name": "show",
         "label": "Show",
         "type": "custom",
@@ -2057,7 +2089,7 @@
         "includeAll": false,
         "hide": 0,
         "description": "Which lines the \"Logs\" panel shows",
-        "query": "Warnings and errors : level=~\"warning|error|critical\" or status >= 500 or __error__!=\"\", Errors only : level=~\"error|critical\" or status >= 500 or __error__!=\"\", Failed requests (4xx and 5xx) : status >= 400, Everything : level=~\".*\"",
+        "query": "Warnings and errors : level=~\"warning|error|critical\" or status >= 500 or __error__!=\"\", Errors only : level=~\"error|critical\" or status >= 500 or __error__!=\"\", Failed requests (4xx and 5xx) : status >= 400, Failed requests without bots : status >= 400 and route != \"\", Everything : level=~\".*\"",
         "options": [
           {
             "text": "Warnings and errors",
@@ -2072,6 +2104,11 @@
           {
             "text": "Failed requests (4xx and 5xx)",
             "value": "status >= 400",
+            "selected": false
+          },
+          {
+            "text": "Failed requests without bots",
+            "value": "status >= 400 and route != \"\"",
             "selected": false
           },
           {

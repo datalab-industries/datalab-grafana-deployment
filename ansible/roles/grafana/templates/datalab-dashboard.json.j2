@@ -2,8 +2,10 @@
 {% set dashboard = lookup('ansible.builtin.file', 'datalab-dashboard/dashboard.json') | replace('__DATALAB__', item.datalab) | from_json %}
 {% if not (item.logs | default(true) | bool) %}
 {% set dashboard = dashboard | combine({
-  'panels': dashboard.panels | rejectattr('title', 'equalto', 'Logs') | list,
-  'templating': {'list': dashboard.templating.list | rejectattr('name', 'in', ['show', 'log_search']) | list},
+  'panels': ((dashboard.panels | selectattr('datasource', 'undefined') | rejectattr('title', 'equalto', 'Logs') | list)
+             + (dashboard.panels | selectattr('datasource', 'defined') | rejectattr('datasource.uid', 'equalto', 'datalab-loki') | list))
+            | sort(attribute='gridPos.y,gridPos.x'),
+  'templating': {'list': dashboard.templating.list | rejectattr('name', 'in', ['source', 'show', 'log_search']) | list},
 }) %}
 {% endif %}
 {{ dashboard | to_nice_json(indent=2) }}
