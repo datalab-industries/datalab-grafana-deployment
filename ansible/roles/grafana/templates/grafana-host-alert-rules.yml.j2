@@ -1,0 +1,74 @@
+# Alerts about this (Grafana) host itself, from its own node-exporter
+# (prometheus job "grafana-host"). Kept apart from alert-rules.json, whose
+# deployment rules exclude that job.
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: Grafana host
+    folder: federation
+    interval: 1m
+    rules:
+      - uid: dlb-grafana-host-disk
+        title: Grafana host disk space
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 300
+              to: 0
+            datasourceUid: de8hb37uebgu8b
+            model:
+              datasource:
+                type: prometheus
+                uid: de8hb37uebgu8b
+              editorMode: code
+              expr: min(node_filesystem_avail_bytes{job="grafana-host", mountpoint="/"})
+              instant: true
+              range: false
+              intervalMs: 15000
+              maxDataPoints: 43200
+              refId: A
+          - refId: B
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              reducer: last
+              type: reduce
+              refId: B
+          - refId: C
+            relativeTimeRange:
+              from: 0
+              to: 0
+            datasourceUid: __expr__
+            model:
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              type: threshold
+              conditions:
+                - evaluator:
+                    type: lt
+                    params:
+                      - {{ grafana_host_disk_alert_bytes | int }}
+              refId: C
+        dashboardUid: grafana-host
+        panelId: 1
+        # No data means the node-exporter is down: alert on that too
+        noDataState: NoData
+        execErrState: Error
+        for: 5m
+        annotations:
+          __dashboardUid__: grafana-host
+          __panelId__: "1"
+          summary: >-
+            {% raw %}{{ if $values.B }}Only {{ humanize $values.B.Value }}B left{{ else }}No disk metrics (is node-exporter down?){{ end }} on the Grafana host's root filesystem{% endraw %} (alert threshold {{ (grafana_host_disk_alert_bytes | int / 1000000000) | round(1) }} GB)
+        isPaused: false
+        notification_settings:
+          receiver: PagerDuty

@@ -83,5 +83,24 @@ http {
 
             proxy_pass http://127.0.0.1:9090/;
         }
+
+        # Log pushes from each datalab's Alloy, with the same basic auth users
+        # (and bcrypt hashes) as Prometheus remote-write. Only the push path is
+        # exposed; the rest of Loki's API stays on localhost. Successful pushes
+        # arrive every few seconds from every datalab, so they are not logged
+        # (failed logins still show up in the error log)
+        location = /loki/api/v1/push {
+            auth_basic "Loki";
+            auth_basic_user_file /etc/nginx/loki.htpasswd;
+            client_max_body_size 8m;
+            access_log off;
+
+            proxy_set_header Host $http_host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+
+            proxy_pass http://127.0.0.1:3100;
+        }
     }
 }

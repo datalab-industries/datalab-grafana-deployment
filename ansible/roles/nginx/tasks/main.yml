@@ -13,9 +13,12 @@
 
 - name: Render templated config
   ansible.builtin.template:
-    src: nginx.conf.j2
-    dest: "{{ ansible_user_home_dir }}/nginx/rendered/include/nginx.conf"
+    src: "{{ item }}.j2"
+    dest: "{{ ansible_user_home_dir }}/nginx/rendered/include/{{ item }}"
     mode: "0644"
+  loop:
+    - nginx.conf
+    - loki.htpasswd
 
 - name: Build nginx image
   community.docker.docker_image:

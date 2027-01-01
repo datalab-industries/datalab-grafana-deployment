@@ -6,3 +6,16 @@ grafana_uptime_probe_interval: 60s
 # datalab deployments to monitor; the real list is set in the (vaulted)
 # inventory, see README
 grafana_datalabs: []
+
+# Prometheus keeps metrics for this long, or until its TSDB reaches this size,
+# whichever comes first; the size cap is the backstop that keeps the (single,
+# 40 GB) disk from filling up. See README for the disk budget
+grafana_prometheus_retention_time: 1y
+grafana_prometheus_retention_size: 12GB
+
+# How long Loki keeps the logs pushed by each datalab (applied by its compactor)
+grafana_loki_retention: 120d
+
+# Alert when the root filesystem of this (Grafana) host has less than this
+# many bytes available, as reported by its own node-exporter
+grafana_host_disk_alert_bytes: 1000000000

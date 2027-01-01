@@ -11,3 +11,13 @@ datasources:
     basicAuthUser: grafana
     secureJsonData:
       basicAuthPassword: "{{ grafana_prometheus_password }}"
+
+  # Logs pushed by each datalab's Alloy (through nginx); queried on localhost
+  - name: Loki
+    uid: datalab-loki
+    type: loki
+    access: proxy
+    url: http://localhost:3100
+    editable: false
+    jsonData:
+      maxLines: 1000
