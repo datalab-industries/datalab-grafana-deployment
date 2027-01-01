@@ -1,1 +1,1 @@
-FROM prom/blackbox-exporter:v0.29.1
+FROM prom/blackbox-exporter:v0.30.0
