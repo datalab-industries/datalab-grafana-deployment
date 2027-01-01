@@ -32,7 +32,7 @@
       "gridPos": {
         "x": 0,
         "y": 0,
-        "w": 5,
+        "w": 4,
         "h": 4
       },
       "id": 201,
@@ -93,9 +93,9 @@
         "uid": "datalab-loki"
       },
       "gridPos": {
-        "x": 5,
+        "x": 4,
         "y": 0,
-        "w": 5,
+        "w": 4,
         "h": 4
       },
       "id": 202,
@@ -156,9 +156,9 @@
         "uid": "datalab-loki"
       },
       "gridPos": {
-        "x": 10,
+        "x": 8,
         "y": 0,
-        "w": 5,
+        "w": 4,
         "h": 4
       },
       "id": 203,
@@ -219,9 +219,9 @@
         "uid": "datalab-loki"
       },
       "gridPos": {
-        "x": 15,
+        "x": 12,
         "y": 0,
-        "w": 5,
+        "w": 4,
         "h": 4
       },
       "id": 204,
@@ -278,7 +278,7 @@
         "uid": "datalab-loki"
       },
       "gridPos": {
-        "x": 20,
+        "x": 16,
         "y": 0,
         "w": 4,
         "h": 4
@@ -329,6 +329,65 @@
       }
     },
     {
+      "type": "stat",
+      "title": "Active right now",
+      "description": "Different logged-in users who made a request in the last 15 minutes, whatever the selected time range. Having a page open without using it does not always count.",
+      "datasource": {
+        "type": "loki",
+        "uid": "datalab-loki"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "id": 206,
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "count(sum by (datalab, user_id) (count_over_time({datalab=~\"$datalab\", service=\"api\", kind=\"access\"} | json user_id | __error__=\"\" | user_id != \"\" [15m])))",
+          "queryType": "instant",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none",
+        "textMode": "value"
+      }
+    },
+    {
       "type": "timeseries",
       "title": "Warnings and errors over time",
       "description": "API log lines at level warning, error or critical.",
@@ -339,10 +398,10 @@
       "gridPos": {
         "x": 0,
         "y": 4,
-        "w": 10,
-        "h": 9
+        "w": 12,
+        "h": 8
       },
-      "id": 206,
+      "id": 207,
       "targets": [
         {
           "datasource": {
@@ -356,10 +415,13 @@
           "legendFormat": "{{level}}"
         }
       ],
-      "interval": "1m",
+      "interval": "5m",
+      "maxDataPoints": 60,
       "fieldConfig": {
         "defaults": {
           "unit": "short",
+          "min": 0,
+          "decimals": 0,
           "custom": {
             "drawStyle": "bars",
             "fillOpacity": 80,
@@ -439,12 +501,12 @@
         "uid": "datalab-loki"
       },
       "gridPos": {
-        "x": 10,
+        "x": 12,
         "y": 4,
-        "w": 14,
-        "h": 9
+        "w": 12,
+        "h": 8
       },
-      "id": 207,
+      "id": 208,
       "targets": [
         {
           "datasource": {
@@ -531,6 +593,437 @@
       }
     },
     {
+      "type": "timeseries",
+      "title": "Requests over time",
+      "description": "Requests handled by the API during each bar, by status class (healthchecks are not logged).",
+      "datasource": {
+        "type": "loki",
+        "uid": "datalab-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "id": 209,
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (status_class) (count_over_time({datalab=~\"$datalab\", service=\"api\", kind=\"access\"} | json status | __error__=\"\" | label_format status_class=`{{ substr 0 1 .status }}xx` [$__interval]))",
+          "queryType": "range",
+          "refId": "A",
+          "legendFormat": "{{status_class}}"
+        }
+      ],
+      "interval": "5m",
+      "maxDataPoints": 60,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "lineWidth": 1
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "2xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "3xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "4xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "orange"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "5xx"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "Failed requests",
+      "description": "The most common 4xx and 5xx responses, and how many addresses they came from. A 401 usually means somebody opened a page without being logged in. Paths that do not exist in the API are mostly bots looking for other software. Set \"Show\" to \"Failed requests\" for the lines themselves.",
+      "datasource": {
+        "type": "loki",
+        "uid": "datalab-loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 12,
+        "w": 12,
+        "h": 9
+      },
+      "id": 210,
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "topk(50, sum by (status, kind_of) (count_over_time({datalab=~\"$datalab\", service=\"api\", kind=\"access\"} | json route, method, path, status, client_ip | __error__=\"\" | status >= 400 | label_format kind_of=`{{if eq .status \"401\"}}not logged in{{else if .route}}{{.route}}{{else}}no such page (bots){{end}}` [$__range])))",
+          "queryType": "instant",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "count by (status, kind_of) (sum by (status, kind_of, client_ip) (count_over_time({datalab=~\"$datalab\", service=\"api\", kind=\"access\"} | json route, method, path, status, client_ip | __error__=\"\" | status >= 400 | label_format kind_of=`{{if eq .status \"401\"}}not logged in{{else if .route}}{{.route}}{{else}}no such page (bots){{end}}` [$__range])))",
+          "queryType": "instant",
+          "refId": "B"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "status": 0,
+              "kind_of": 1,
+              "Value #A": 2,
+              "Value #B": 3
+            },
+            "renameByName": {
+              "Value #A": "requests",
+              "Value #B": "addresses",
+              "kind_of": "where"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "requests",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "status"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requests"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "addresses"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "type": "timeseries",
+      "title": "Active users over time",
+      "description": "Different logged-in users who made a request during each bar.",
+      "datasource": {
+        "type": "loki",
+        "uid": "datalab-loki"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 9
+      },
+      "id": 211,
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "count by (datalab) (sum by (datalab, user_id) (count_over_time({datalab=~\"$datalab\", service=\"api\", kind=\"access\"} | json user_id | __error__=\"\" | user_id != \"\" [$__interval])))",
+          "queryType": "range",
+          "refId": "A",
+          "legendFormat": "{{datalab}}"
+        }
+      ],
+      "interval": "5m",
+      "maxDataPoints": 60,
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "decimals": 0,
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            },
+            "lineWidth": 1
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "type": "table",
+      "title": "Users",
+      "description": "Who made requests in the selected time range, most recent first. Users are shown by ID, as the logs do not contain names.",
+      "datasource": {
+        "type": "loki",
+        "uid": "datalab-loki"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 9
+      },
+      "id": 212,
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "sum by (datalab, user_id) (count_over_time({datalab=~\"$datalab\", service=\"api\", kind=\"access\"} | json user_id | __error__=\"\" | user_id != \"\" [$__range]))",
+          "queryType": "instant",
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "datalab-loki"
+          },
+          "editorMode": "code",
+          "expr": "max by (datalab, user_id) (max_over_time({datalab=~\"$datalab\", service=\"api\", kind=\"access\"} | json user_id | __error__=\"\" | user_id != \"\" | label_format seen=`{{ __timestamp__ | unixEpochMillis }}` | unwrap seen [$__range]))",
+          "queryType": "instant",
+          "refId": "B"
+        }
+      ],
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "datalab": 0,
+              "user_id": 1,
+              "Value #B": 2,
+              "Value #A": 3
+            },
+            "renameByName": {
+              "Value #A": "requests",
+              "Value #B": "last seen",
+              "user_id": "user"
+            }
+          }
+        },
+        {
+          "id": "sortBy",
+          "options": {
+            "sort": [
+              {
+                "field": "last seen",
+                "desc": true
+              }
+            ]
+          }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "cellOptions": {
+              "type": "auto"
+            }
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "datalab"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 110
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last seen"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              },
+              {
+                "id": "unit",
+                "value": "dateTimeFromNow"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "requests"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
       "type": "logs",
       "title": "Logs",
       "description": "API and nginx lines, newest first. Choose which with \"Show\" and \"Log search\" at the top; click a line for all of its fields. Our own uptime checks are hidden.",
@@ -540,11 +1033,11 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 30,
         "w": 24,
         "h": 16
       },
-      "id": 208,
+      "id": 213,
       "targets": [
         {
           "datasource": {
@@ -570,133 +1063,16 @@
     },
     {
       "type": "row",
-      "title": "Requests",
+      "title": "Busiest routes",
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 29,
+        "y": 46,
         "w": 24,
         "h": 1
       },
       "id": 100,
       "panels": [
-        {
-          "type": "timeseries",
-          "title": "Requests per minute by status class",
-          "description": "From the API's access log lines (healthchecks are not logged).",
-          "datasource": {
-            "type": "loki",
-            "uid": "datalab-loki"
-          },
-          "gridPos": {
-            "x": 0,
-            "y": 30,
-            "w": 10,
-            "h": 11
-          },
-          "id": 209,
-          "targets": [
-            {
-              "datasource": {
-                "type": "loki",
-                "uid": "datalab-loki"
-              },
-              "editorMode": "code",
-              "expr": "sum by (status_class) (rate({datalab=~\"$datalab\", service=\"api\", kind=\"access\"} | json status | __error__=\"\" | label_format status_class=`{{ substr 0 1 .status }}xx` [$__interval])) * 60",
-              "queryType": "range",
-              "refId": "A",
-              "legendFormat": "{{status_class}}"
-            }
-          ],
-          "interval": "1m",
-          "fieldConfig": {
-            "defaults": {
-              "unit": "reqpm",
-              "custom": {
-                "drawStyle": "bars",
-                "fillOpacity": 80,
-                "stacking": {
-                  "mode": "normal",
-                  "group": "A"
-                },
-                "lineWidth": 1
-              }
-            },
-            "overrides": [
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "2xx"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "green"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "3xx"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "blue"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "4xx"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "orange"
-                    }
-                  }
-                ]
-              },
-              {
-                "matcher": {
-                  "id": "byName",
-                  "options": "5xx"
-                },
-                "properties": [
-                  {
-                    "id": "color",
-                    "value": {
-                      "mode": "fixed",
-                      "fixedColor": "red"
-                    }
-                  }
-                ]
-              }
-            ]
-          },
-          "options": {
-            "legend": {
-              "displayMode": "list",
-              "placement": "bottom",
-              "showLegend": true
-            },
-            "tooltip": {
-              "mode": "multi",
-              "sort": "desc"
-            }
-          }
-        },
         {
           "type": "table",
           "title": "Busiest routes",
@@ -706,12 +1082,12 @@
             "uid": "datalab-loki"
           },
           "gridPos": {
-            "x": 10,
-            "y": 30,
-            "w": 14,
+            "x": 0,
+            "y": 47,
+            "w": 24,
             "h": 11
           },
-          "id": 210,
+          "id": 214,
           "targets": [
             {
               "datasource": {
@@ -879,7 +1255,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 30,
+        "y": 47,
         "w": 24,
         "h": 1
       },
@@ -895,7 +1271,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 31,
+            "y": 48,
             "w": 12,
             "h": 9
           },
@@ -977,7 +1353,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 31,
+            "y": 48,
             "w": 12,
             "h": 9
           },
@@ -1059,7 +1435,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 40,
+            "y": 57,
             "w": 12,
             "h": 9
           },
@@ -1143,7 +1519,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 40,
+            "y": 57,
             "w": 12,
             "h": 9
           },
@@ -1179,7 +1555,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 31,
+        "y": 48,
         "w": 24,
         "h": 1
       },
@@ -1196,7 +1572,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 32,
+            "y": 49,
             "w": 12,
             "h": 8
           },
@@ -1252,7 +1628,7 @@
           },
           "gridPos": {
             "x": 12,
-            "y": 32,
+            "y": 49,
             "w": 6,
             "h": 8
           },
@@ -1307,7 +1683,7 @@
           },
           "gridPos": {
             "x": 18,
-            "y": 32,
+            "y": 49,
             "w": 6,
             "h": 8
           },
@@ -1395,7 +1771,7 @@
       "collapsed": true,
       "gridPos": {
         "x": 0,
-        "y": 32,
+        "y": 49,
         "w": 24,
         "h": 1
       },
@@ -1411,7 +1787,7 @@
           },
           "gridPos": {
             "x": 0,
-            "y": 33,
+            "y": 50,
             "w": 24,
             "h": 10
           },
@@ -1545,7 +1921,7 @@
     ]
   },
   "time": {
-    "from": "now-6h",
+    "from": "now-24h",
     "to": "now"
   },
   "timepicker": {},

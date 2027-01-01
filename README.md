@@ -106,9 +106,11 @@ found without parsing: `{service=~"api|nginx"} | request_id="<id>"`. The nginx
 stream also holds nginx's plain-text error log, so add `| __error__=""` after
 `| json` in metric queries over it, or the whole query fails on those lines.
 
-The provisioned *datalab logs* dashboard (in the `federation` folder) starts with
-the number of errors, warnings, requests and active users, the most common
-warnings and errors, and the log lines themselves. Two boxes at the top choose
+The provisioned *datalab logs* dashboard (in the `federation` folder) covers the
+last 24 hours by default. It starts with the number of errors, warnings,
+requests and active users, followed by the most common warnings and errors, the
+failed requests (4xx and 5xx), who was active and when they were last seen (by
+user ID, as the logs have no names), and the log lines themselves. Two boxes at the top choose
 which lines are shown:
 
 - *Show*: warnings and errors (the default), errors only, failed requests (4xx and 5xx) or everything.
