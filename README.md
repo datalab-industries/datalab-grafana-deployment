@@ -69,6 +69,7 @@ The provisioned alert rules (routed to PagerDuty) cover:
 
 - **Backups** — fires if the last archive shrank by >1% relative to the previous day (corruption / truncation canary).
 - **BackupsOverdue** — fires if no successful backup has been seen for >36 hours.
+- **BackupsDeleted** — fires if the number of Borg archives drops >20% below its 14-day maximum (deleted history; also fires if the retention policy is shortened).
 - **UpgradesOverdue** — fires if unattended-upgrades has not succeeded for >36 hours, or an Ubuntu host is not reporting apt metrics at all.
 - **BrokenPackages** — fires if dpkg has left packages half-installed or with unmet dependencies (blocks further upgrades).
 - **RebootOverdue** — fires if a reboot has been pending for >12 hours, i.e., the automatic 02:00 reboot did not happen.
